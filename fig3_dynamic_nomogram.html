@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Dynamic Nomogram - Combined Model (IDH Mutation Prediction)</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background:#f5f7fa;
+         color:#333; padding:20px; }
+  .container { max-width:900px; margin:0 auto; background:#fff;
+               border-radius:12px; box-shadow:0 2px 16px rgba(0,0,0,.1);
+               overflow:hidden; }
+  .header { background:linear-gradient(135deg,#1a5276,#2980b9);
+            color:#fff; padding:24px 30px; }
+  .header h1 { font-size:22px; margin-bottom:4px; }
+  .header p { font-size:13px; opacity:.85; }
+  .body-wrap { padding:28px 30px; }
+  .section { margin-bottom:24px; }
+  .section-title { font-size:15px; font-weight:600; color:#1a5276;
+                   border-bottom:2px solid #2980b9; padding-bottom:6px;
+                   margin-bottom:16px; }
+  .var-row { display:flex; align-items:center; margin-bottom:14px;
+             padding:8px 12px; background:#f8f9fa; border-radius:8px; }
+  .var-label { width:160px; font-weight:600; font-size:14px;
+               color:#2c3e50; flex-shrink:0; }
+  .var-input { flex:1; display:flex; align-items:center; gap:10px; }
+  .var-input input[type=range] { flex:1; accent-color:#2980b9; }
+  .var-val { width:55px; text-align:center; font-weight:600;
+             color:#2980b9; font-size:14px; }
+  .var-pts { width:60px; text-align:right; font-size:13px; color:#666; }
+  select { padding:6px 10px; border:1px solid #ccc; border-radius:6px;
+           font-size:14px; background:#fff; }
+  .radio-group { display:flex; gap:12px; flex-wrap:wrap; }
+  .radio-group label { display:flex; align-items:center; gap:4px;
+                       cursor:pointer; font-size:14px; padding:4px 10px;
+                       border:1px solid #ddd; border-radius:6px;
+                       transition:.2s; }
+  .radio-group label:has(input:checked) { background:#2980b9; color:#fff;
+                                          border-color:#2980b9; }
+  .radio-group input { display:none; }
+  .result-box { background:linear-gradient(135deg,#eaf2f8,#d4e6f1);
+                border-radius:10px; padding:24px; text-align:center; }
+  .result-box .total { font-size:16px; color:#555; margin-bottom:8px; }
+  .result-box .prob { font-size:42px; font-weight:700; color:#1a5276; }
+  .result-box .prob-label { font-size:14px; color:#666; margin-top:2px; }
+  .bar-wrap { margin-top:16px; height:28px; background:#e0e0e0;
+              border-radius:14px; overflow:hidden; position:relative; }
+  .bar-fill { height:100%; border-radius:14px; transition:width .3s;
+              display:flex; align-items:center; justify-content:flex-end;
+              padding-right:10px; font-size:12px; font-weight:600;
+              color:#fff; min-width:40px; }
+  .points-breakdown { margin-top:16px; }
+  .points-breakdown table { width:100%; border-collapse:collapse;
+                            font-size:13px; }
+  .points-breakdown th { text-align:left; padding:6px 8px;
+                         border-bottom:2px solid #2980b9; color:#1a5276; }
+  .points-breakdown td { padding:5px 8px; border-bottom:1px solid #eee; }
+  .points-breakdown td:last-child { text-align:right; font-weight:600; }
+  .footer { text-align:center; padding:12px; font-size:12px; color:#999;
+            border-top:1px solid #eee; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>Dynamic Nomogram for IDH Mutation Prediction</h1>
+    <p>Combined Model (Rad-score + Habitat-score + Clinical Features)</p>
+  </div>
+  <div class="body-wrap">
+    <div class="section">
+      <div class="section-title">Model Inputs</div>
+
+      <div class="var-row">
+        <div class="var-label">Rad-score</div>
+        <div class="var-input">
+          <input type="range" id="rad" min="-7.0" max="7.0"
+                 step="0.1" value="0">
+          <span class="var-val" id="rad_v">0.0</span>
+        </div>
+        <span class="var-pts" id="rad_p">-</span>
+      </div>
+
+      <div class="var-row">
+        <div class="var-label">Habitat-score</div>
+        <div class="var-input">
+          <input type="range" id="hab" min="-10.0" max="7.0"
+                 step="0.1" value="0">
+          <span class="var-val" id="hab_v">0.0</span>
+        </div>
+        <span class="var-pts" id="hab_p">-</span>
+      </div>
+
+      <div class="var-row">
+        <div class="var-label">Age</div>
+        <div class="var-input">
+          <input type="range" id="age" min="20" max="80" step="1" value="50">
+          <span class="var-val" id="age_v">50</span>
+        </div>
+        <span class="var-pts" id="age_p">-</span>
+      </div>
+
+      <div class="var-row">
+        <div class="var-label">Sex</div>
+        <div class="var-input">
+          <div class="radio-group">
+            <label><input type="radio" name="sex" value="0" checked>Male</label>
+            <label><input type="radio" name="sex" value="1">Female</label>
+          </div>
+        </div>
+        <span class="var-pts" id="sex_p">-</span>
+      </div>
+
+      <div class="var-row">
+        <div class="var-label">Single/Multiple</div>
+        <div class="var-input">
+          <div class="radio-group">
+            <label><input type="radio" name="sm" value="0" checked>Single</label>
+            <label><input type="radio" name="sm" value="1">Multiple</label>
+          </div>
+        </div>
+        <span class="var-pts" id="sm_p">-</span>
+      </div>
+
+      <div class="var-row">
+        <div class="var-label">Brain Region</div>
+        <div class="var-input">
+          <div class="radio-group">
+            <label><input type="radio" name="region" value="frontal" checked>Frontal</label>
+            <label><input type="radio" name="region" value="temporal">Temporal</label>
+            <label><input type="radio" name="region" value="parietal">Parietal</label>
+            <label><input type="radio" name="region" value="occipital">Occipital</label>
+            <label><input type="radio" name="region" value="other">Other</label>
+          </div>
+        </div>
+        <span class="var-pts" id="region_p">-</span>
+      </div>
+
+      <div class="var-row">
+        <div class="var-label">Side</div>
+        <div class="var-input">
+          <div class="radio-group">
+            <label><input type="radio" name="side" value="0" checked>Left</label>
+            <label><input type="radio" name="side" value="0">Bilateral</label>
+            <label><input type="radio" name="side" value="1">Right</label>
+          </div>
+        </div>
+        <span class="var-pts" id="side_p">-</span>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Prediction Result</div>
+      <div class="result-box">
+        <div class="total">Total Points: <strong id="total_pts">-</strong></div>
+        <div class="prob" id="prob_val">-</div>
+        <div class="prob-label">Predicted Probability of IDH Mutation</div>
+        <div class="bar-wrap">
+          <div class="bar-fill" id="prob_bar" style="width:50%">50%</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Points Breakdown</div>
+      <div class="points-breakdown">
+        <table>
+          <tr><th>Variable</th><th>Value</th><th>Points</th></tr>
+          <tr><td>Rad-score</td><td id="tb_rad_v">-</td>
+              <td id="tb_rad_p">-</td></tr>
+          <tr><td>Habitat-score</td><td id="tb_hab_v">-</td>
+              <td id="tb_hab_p">-</td></tr>
+          <tr><td>Age</td><td id="tb_age_v">-</td>
+              <td id="tb_age_p">-</td></tr>
+          <tr><td>Sex</td><td id="tb_sex_v">-</td>
+              <td id="tb_sex_p">-</td></tr>
+          <tr><td>Single/Multiple</td><td id="tb_sm_v">-</td>
+              <td id="tb_sm_p">-</td></tr>
+          <tr><td>Brain Region</td><td id="tb_region_v">-</td>
+              <td id="tb_region_p">-</td></tr>
+          <tr><td>Side</td><td id="tb_side_v">-</td>
+              <td id="tb_side_p">-</td></tr>
+          <tr style="border-top:2px solid #2980b9;font-weight:700">
+              <td colspan="2">Total</td><td id="tb_total">-</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    Glioma IDH Mutation Prediction &mdash; Combined Model Nomogram
+  </div>
+</div>
+
+<script>
+const COEFS = [-0.18862093429159016, 1.3908524867394951, -0.022543802975804647, 0.42246844020368857, -0.6565672033787512, -0.5764539648695642, -0.649660357502359, -1.1530273899392698, -0.31689054603233446, -0.5874385598985022];
+const INTERCEPT = 1.5068589724344297;
+// Contribution ranges for points mapping
+const vars_def = [
+  {id:'rad', idx:0, lo:-7.0, hi:7.0},
+  {id:'hab', idx:1, lo:-10.0, hi:7.0},
+  {id:'age', idx:2, lo:20, hi:80},
+  {id:'sex', idx:3, lo:0, hi:1},
+  {id:'sm',  idx:4, lo:0, hi:1},
+  // Brain region: indices 5,6,7,8 (grouped)
+  {id:'region', indices:[5,6,7,8], lo:0, hi:1},
+  {id:'side', idx:9, lo:0, hi:1},
+];
+
+// Compute R (max contribution range)
+function contribRange(vd) {
+  if (vd.indices) {
+    // grouped categorical: contributions are 0, coef5, coef6, coef7, coef8
+    const contribs = [0, ...vd.indices.map(i => COEFS[i])];
+    return Math.max(...contribs) - Math.min(...contribs);
+  }
+  const c = COEFS[vd.idx];
+  const cLo = c * vd.lo, cHi = c * vd.hi;
+  return Math.max(cLo, cHi) - Math.min(cLo, cHi);
+}
+function contribMin(vd) {
+  if (vd.indices) {
+    const contribs = [0, ...vd.indices.map(i => COEFS[i])];
+    return Math.min(...contribs);
+  }
+  const c = COEFS[vd.idx];
+  return Math.min(c * vd.lo, c * vd.hi);
+}
+
+const R = Math.max(...vars_def.map(contribRange));
+const contrib_mins = vars_def.map(contribMin);
+const lp_at_zero = INTERCEPT + contrib_mins.reduce((a,b)=>a+b, 0);
+
+function getPoints(varIdx, contribution) {
+  return (contribution - contrib_mins[varIdx]) / R * 100;
+}
+
+function update() {
+  const radV = parseFloat(document.getElementById('rad').value);
+  const habV = parseFloat(document.getElementById('hab').value);
+  const ageV = parseFloat(document.getElementById('age').value);
+  const sexV = parseInt(document.querySelector('input[name=sex]:checked').value);
+  const smV  = parseInt(document.querySelector('input[name=sm]:checked').value);
+  const regionV = document.querySelector('input[name=region]:checked').value;
+  const sideV = parseInt(document.querySelector('input[name=side]:checked').value);
+
+  // Region dummy encoding
+  const regMap = {frontal:[0,0,0,0], temporal:[1,0,0,0], parietal:[0,1,0,0],
+                   occipital:[0,0,1,0], other:[0,0,0,1]};
+  const regDummies = regMap[regionV];
+
+  // Feature vector: [rad, hab, age, sex, sm, temp, par, occ, other, side]
+  const x = [radV, habV, ageV, sexV, smV,
+             regDummies[0], regDummies[1], regDummies[2], regDummies[3],
+             sideV];
+
+  // Linear predictor
+  let lp = INTERCEPT;
+  for (let i = 0; i < 10; i++) lp += COEFS[i] * x[i];
+  const prob = 1 / (1 + Math.exp(-lp));
+
+  // Compute individual contributions and points
+  const contributions = [
+    COEFS[0] * radV,
+    COEFS[1] * habV,
+    COEFS[2] * ageV,
+    COEFS[3] * sexV,
+    COEFS[4] * smV,
+    COEFS[5]*regDummies[0] + COEFS[6]*regDummies[1] +
+      COEFS[7]*regDummies[2] + COEFS[8]*regDummies[3],
+    COEFS[9] * sideV,
+  ];
+  const points = contributions.map((c, i) => getPoints(i, c));
+  const totalPts = points.reduce((a,b) => a+b, 0);
+
+  // Update displays
+  document.getElementById('rad_v').textContent = radV.toFixed(1);
+  document.getElementById('hab_v').textContent = habV.toFixed(1);
+  document.getElementById('age_v').textContent = ageV;
+
+  const ids = ['rad','hab','age','sex','sm','region','side'];
+  const valLabels = [radV.toFixed(1), habV.toFixed(1), ageV,
+    sexV?'Female':'Male', smV?'Multiple':'Single',
+    regionV.charAt(0).toUpperCase()+regionV.slice(1),
+    document.querySelector('input[name=side]:checked').parentElement.textContent.trim()];
+
+  ids.forEach((id, i) => {
+    document.getElementById(id+'_p').textContent = points[i].toFixed(1)+' pts';
+    document.getElementById('tb_'+id+'_v').textContent = valLabels[i];
+    document.getElementById('tb_'+id+'_p').textContent = points[i].toFixed(1);
+  });
+
+  document.getElementById('total_pts').textContent = totalPts.toFixed(1);
+  document.getElementById('tb_total').textContent = totalPts.toFixed(1);
+  document.getElementById('prob_val').textContent =
+    (prob * 100).toFixed(1) + '%';
+
+  const bar = document.getElementById('prob_bar');
+  bar.style.width = Math.max(3, prob * 100) + '%';
+  bar.textContent = (prob * 100).toFixed(1) + '%';
+  // Color gradient: low=green, mid=yellow, high=red
+  const hue = (1 - prob) * 120;
+  bar.style.background =
+    'linear-gradient(90deg, hsl('+hue+',70%,45%), hsl('+hue+',70%,55%))';
+}
+
+// Bind events
+document.querySelectorAll('input[type=range]').forEach(
+  el => el.addEventListener('input', update));
+document.querySelectorAll('input[type=radio]').forEach(
+  el => el.addEventListener('change', update));
+
+update();
+</script>
+</body>
+</html>
